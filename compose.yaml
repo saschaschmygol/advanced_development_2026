@@ -1,0 +1,75 @@
+name: social-services
+
+services:
+  user-service:
+    build:
+      context: ./user-service
+    ports:
+      - "127.0.0.1:${USER_PORT:-9000}:9000"
+    environment:
+      DB_URL: jdbc:postgresql://users-db:5432/users_db
+      DB_USER: users_app
+      DB_PASSWORD: ${USER_DB_PASSWORD:-users_local_password}
+    depends_on:
+      users-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  message-service:
+    build:
+      context: ./message-service
+    ports:
+      - "127.0.0.1:${MESSAGE_PORT:-9001}:9001"
+    environment:
+      USERS_SERVICE_URL: http://user-service:9000
+      DB_URL: jdbc:postgresql://messages-db:5432/messages_db
+      DB_USER: messages_app
+      DB_PASSWORD: ${MESSAGE_DB_PASSWORD:-messages_local_password}
+    depends_on:
+      user-service:
+        condition: service_healthy
+      messages-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9001/api/v1/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  users-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: users_db
+      POSTGRES_USER: users_app
+      POSTGRES_PASSWORD: ${USER_DB_PASSWORD:-users_local_password}
+    volumes:
+      - users-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  messages-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: messages_db
+      POSTGRES_USER: messages_app
+      POSTGRES_PASSWORD: ${MESSAGE_DB_PASSWORD:-messages_local_password}
+    volumes:
+      - messages-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  users-postgres-data:
+  messages-postgres-data:

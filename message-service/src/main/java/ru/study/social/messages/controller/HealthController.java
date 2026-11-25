@@ -1,0 +1,22 @@
+package ru.study.social.messages.controller;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@RestController
+public class HealthController {
+    private final JdbcTemplate db;
+
+    public HealthController(JdbcTemplate db) {
+        this.db = db;
+    }
+
+    @GetMapping("/api/v1/health")
+    Map<String, String> health() {
+        db.queryForObject("SELECT 1", Integer.class);
+        return Map.of("status", "UP");
+    }
+}
